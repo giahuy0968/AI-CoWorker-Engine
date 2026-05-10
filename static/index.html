@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Co-Worker Engine — Edtronaut</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-dark: #1a1a2e;
+      --bg-card: #16213e;
+      --bg-input: #0f3460;
+      --accent: #e94560;
+      --accent-green: #00d2d3;
+      --accent-gold: #feca57;
+      --text: #eaf0fb;
+      --text-muted: #8892b0;
+      --border: #233554;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Layout */
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr 280px;
+      grid-template-rows: 60px 1fr;
+      height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      grid-column: 1 / -1;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .header h1 span { color: var(--accent); }
+
+    .header .session-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .header .badge {
+      background: var(--bg-input);
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+
+    .header .badge.active { background: #00d2d330; color: var(--accent-green); }
+
+    /* Sidebar — Co-workers */
+    .sidebar {
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .sidebar h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .coworker-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .coworker-card:hover { border-color: var(--accent); }
+    .coworker-card.selected { border-color: var(--accent); background: #e9456010; }
+
+    .coworker-card .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .coworker-card .name { font-weight: 600; font-size: 14px; }
+    .coworker-card .role { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .coworker-card .mood {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    .mood-neutral { background: #8892b030; color: var(--text-muted); }
+    .mood-friendly { background: #00d2d320; color: var(--accent-green); }
+    .mood-impatient { background: #feca5720; color: var(--accent-gold); }
+    .mood-hostile { background: #e9456020; color: var(--accent); }
+
+    /* Main Chat */
+    .chat-area {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+    }
+
+    .message {
+      margin-bottom: 16px;
+      max-width: 85%;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { margin-left: auto; }
+    .message.coworker { margin-right: auto; }
+
+    .message .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .message.user .bubble {
+      background: var(--bg-input);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.coworker .bubble {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message .meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .message.user .meta { justify-content: flex-end; }
+
+    .supervisor-hint {
+      background: #feca5710;
+      border: 1px solid #feca5740;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--accent-gold);
+      margin-bottom: 16px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* Input Area */
+    .chat-input {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .chat-input textarea {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      min-height: 42px;
+      max-height: 120px;
+    }
+
+    .chat-input textarea:focus { border-color: var(--accent); }
+
+    .chat-input button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .chat-input button:hover { background: #d63b54; }
+    .chat-input button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .target-select {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Right Panel — Supervisor */
+    .right-panel {
+      background: var(--bg-card);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .right-panel h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .checkpoint-list { list-style: none; }
+
+    .checkpoint-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .checkpoint-item .status { font-size: 14px; flex-shrink: 0; }
+
+    .checkpoint-item .desc {
+      line-height: 1.4;
+    }
+
+    .checkpoint-item .module {
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .stats-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stats-card .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 4px 0;
+    }
+
+    .stats-card .stat-row .label { color: var(--text-muted); }
+
+    .trust-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .trust-bar .fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.5s;
+    }
+
+    /* Welcome screen */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .welcome .logo { font-size: 64px; margin-bottom: 16px; }
+    .welcome h2 { color: var(--text); margin-bottom: 8px; }
+    .welcome p { font-size: 14px; max-width: 400px; line-height: 1.6; }
+
+    /* Init Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 440px;
+      width: 90%;
+      text-align: center;
+    }
+
+    .modal h2 { margin-bottom: 8px; }
+    .modal p { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+
+    .modal button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 32px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .modal button:hover { background: #d63b54; }
+
+    .modal .loading {
+      display: none;
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 12px;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar, .right-panel { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Init Modal -->
+  <div class="modal-overlay" id="initModal">
+    <div class="modal">
+      <div style="font-size: 48px; margin-bottom: 12px;">🤖</div>
+      <h2>AI Co-Worker Engine</h2>
+      <p>Initialize a Gucci Group simulation to start collaborating with AI co-workers.</p>
+      <button onclick="initSimulation()">Start Simulation</button>
+      <div class="loading" id="initLoading">⏳ Connecting to co-workers...</div>
+    </div>
+  </div>
+
+  <!-- App -->
+  <div class="app">
+    <!-- Header -->
+    <div class="header">
+      <h1>🤖 AI Co-Worker <span>Engine</span></h1>
+      <div class="session-info">
+        <span id="sessionId">No session</span>
+        <span class="badge active" id="statusBadge">● Ready</span>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <h3>👥 AI Co-workers</h3>
+      <div id="coworkerList"></div>
+
+      <h3 style="margin-top: 20px;">🎯 Target</h3>
+      <select class="target-select" id="targetSelect" style="width: 100%;">
+        <option value="">Auto-route (smart)</option>
+      </select>
+    </div>
+
+    <!-- Chat -->
+    <div class="chat-area">
+      <div class="chat-messages" id="chatMessages">
+        <div class="welcome">
+          <div class="logo">💼</div>
+          <h2>Ready to Collaborate</h2>
+          <p>Start a conversation with your AI co-workers. They have personality, memory, and goals — just like real colleagues.</p>
+        </div>
+      </div>
+      <div class="chat-input">
+        <select class="target-select" id="targetSelectMobile" style="display: none;">
+          <option value="">Auto</option>
+        </select>
+        <textarea id="messageInput" placeholder="Type your message..." rows="1"
+                  onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage();}"></textarea>
+        <button onclick="sendMessage()" id="sendBtn">Send</button>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel">
+      <h3>👁️ Director Monitor</h3>
+      <div class="stats-card" id="supervisorStats">
+        <div class="stat-row">
+          <span class="label">Interventions</span>
+          <span id="interventions">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">Topics tracked</span>
+          <span id="topics">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">Checkpoints</span>
+          <span id="checkpointProgress">0 / 8</span>
+        </div>
+      </div>
+
+      <h3>📋 Progress Checkpoints</h3>
+      <ul class="checkpoint-list" id="checkpointList">
+        <!-- Filled dynamically -->
+      </ul>
+
+      <h3 style="margin-top: 16px;">📊 Co-worker States</h3>
+      <div id="coworkerStates"></div>
+    </div>
+  </div>
+
+<script>
+  const API_BASE = window.location.origin;
+  let sessionId = null;
+  let coWorkers = [];
+  let isProcessing = false;
+
+  // Co-worker visual config
+  const CW_CONFIG = {
+    ceo: { avatar: '👔', color: '#e94560' },
+    chro: { avatar: '👩‍💼', color: '#00d2d3' },
+    regional_manager: { avatar: '🌍', color: '#feca57' },
+  };
+
+  // Checkpoints (hardcoded for Gucci sim)
+  const CHECKPOINTS = [
+    { id: 'problem_statement', desc: 'Articulate leadership problem (autonomy vs. group)', module: 'Module 1' },
+    { id: 'ceo_insights', desc: 'Gather mission & culture insights from CEO', module: 'Module 1' },
+    { id: 'competency_framework', desc: 'Build competency model (4 themes + indicators)', module: 'Module 1' },
+    { id: '360_design', desc: 'Design 360° feedback instrument', module: 'Module 2' },
+    { id: 'coaching_program', desc: 'Outline coaching program structure', module: 'Module 2' },
+    { id: 'regional_insights', desc: 'Gather regional status from Manager', module: 'Module 3' },
+    { id: 'rollout_plan', desc: 'Create train-the-trainer rollout plan', module: 'Module 3' },
+    { id: 'measurement_plan', desc: 'Define KPIs & measurement approach', module: 'Module 3' },
+  ];
+
+  // Initialize simulation
+  async function initSimulation() {
+    document.getElementById('initLoading').style.display = 'block';
+
+    try {
+      const res = await fetch(`${API_BASE}/simulation/init`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          simulation_id: 'gucci-leadership',
+          active_co_workers: ['ceo', 'chro', 'regional_manager'],
+        }),
+      });
+      const data = await res.json();
+      sessionId = data.session_id;
+
+      document.getElementById('sessionId').textContent = `Session: ${sessionId}`;
+      document.getElementById('initModal').classList.add('hidden');
+
+      // Load co-workers
+      await loadCoWorkers();
+      renderCheckpoints();
+    } catch (err) {
+      alert('Failed to initialize: ' + err.message);
+      document.getElementById('initLoading').style.display = 'none';
+    }
+  }
+
+  async function loadCoWorkers() {
+    const res = await fetch(`${API_BASE}/simulation/gucci-leadership/co-workers`);
+    const data = await res.json();
+    coWorkers = data.co_workers;
+
+    // Render sidebar
+    const list = document.getElementById('coworkerList');
+    const targetSelect = document.getElementById('targetSelect');
+    const targetSelectMobile = document.getElementById('targetSelectMobile');
+
+    list.innerHTML = '';
+    targetSelect.innerHTML = '<option value="">Auto-route (smart)</option>';
+    targetSelectMobile.innerHTML = '<option value="">Auto</option>';
+
+    coWorkers.forEach(cw => {
+      const config = CW_CONFIG[cw.id] || { avatar: '🤖', color: '#8892b0' };
+
+      // Sidebar card
+      list.innerHTML += `
+        <div class="coworker-card" id="card-${cw.id}" onclick="selectTarget('${cw.id}')">
+          <div class="avatar" style="background: ${config.color}20;">${config.avatar}</div>
+          <div class="name">${cw.name}</div>
+          <div class="role">${cw.role}</div>
+          <div class="mood mood-neutral" id="mood-${cw.id}">😐 neutral</div>
+        </div>
+      `;
+
+      // Target select
+      targetSelect.innerHTML += `<option value="${cw.id}">${config.avatar} ${cw.name}</option>`;
+      targetSelectMobile.innerHTML += `<option value="${cw.id}">${config.avatar} ${cw.name}</option>`;
+    });
+  }
+
+  function selectTarget(cwId) {
+    const select = document.getElementById('targetSelect');
+    select.value = cwId;
+
+    // Highlight card
+    document.querySelectorAll('.coworker-card').forEach(c => c.classList.remove('selected'));
+    const card = document.getElementById(`card-${cwId}`);
+    if (card) card.classList.add('selected');
+  }
+
+  function renderCheckpoints() {
+    const list = document.getElementById('checkpointList');
+    list.innerHTML = CHECKPOINTS.map(cp => `
+      <li class="checkpoint-item" id="cp-${cp.id}">
+        <span class="status">⬜</span>
+        <div class="desc">
+          ${cp.desc}
+          <span class="module">${cp.module}</span>
+        </div>
+      </li>
+    `).join('');
+  }
+
+  // Send message
+  async function sendMessage() {
+    if (isProcessing || !sessionId) return;
+
+    const input = document.getElementById('messageInput');
+    const message = input.value.trim();
+    if (!message) return;
+
+    isProcessing = true;
+    document.getElementById('sendBtn').disabled = true;
+    input.value = '';
+
+    // Add user message to chat
+    addMessage('You', message, 'user');
+
+    try {
+      const target = document.getElementById('targetSelect').value;
+      const body = { session_id: sessionId, message };
+      if (target) body.target_co_worker = target;
+
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      // Show supervisor action if triggered
+      if (data.supervisor_action && data.supervisor_action.triggered) {
+        addSupervisorHint(data.supervisor_action);
+      }
+
+      // Show co-worker responses
+      data.co_worker_responses.forEach(resp => {
+        const cwId = coWorkers.find(c => c.name === resp.co_worker_name)?.id || '';
+        addMessage(resp.co_worker_name, resp.message, 'coworker', resp.mood, resp.co_worker_role);
+        updateMood(cwId, resp.mood);
+      });
+
+      // Update progress
+      if (data.simulation_progress) {
+        updateProgress(data.simulation_progress);
+      }
+
+      // Update session status
+      await refreshStatus();
+
+    } catch (err) {
+      addMessage('System', '⚠️ Error: ' + err.message, 'coworker', 'neutral', 'Error');
+    }
+
+    isProcessing = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+
+  function addMessage(sender, content, type, mood = 'neutral', role = '') {
+    const chat = document.getElementById('chatMessages');
+
+    // Remove welcome screen
+    const welcome = chat.querySelector('.welcome');
+    if (welcome) welcome.remove();
+
+    const msg = document.createElement('div');
+    msg.className = `message ${type}`;
+
+    const config = type === 'coworker'
+      ? (coWorkers.find(c => c.name === sender) ? CW_CONFIG[coWorkers.find(c => c.name === sender).id] : { avatar: '🤖' })
+      : null;
+
+    msg.innerHTML = `
+      <div class="bubble">${escapeHtml(content)}</div>
+      <div class="meta">
+        ${config ? config.avatar + ' ' : ''}${sender}${role ? ' · ' + role : ''}
+        ${mood !== 'neutral' ? ` · <span class="mood mood-${mood}">${getMoodEmoji(mood)} ${mood}</span>` : ''}
+      </div>
+    `;
+
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function addSupervisorHint(action) {
+    const chat = document.getElementById('chatMessages');
+    const hint = document.createElement('div');
+    hint.className = 'supervisor-hint';
+    hint.innerHTML = `👁️ <strong>Director:</strong> ${action.action} — ${action.reason}`;
+    chat.appendChild(hint);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function updateMood(cwId, mood) {
+    const el = document.getElementById(`mood-${cwId}`);
+    if (el) {
+      el.className = `mood mood-${mood}`;
+      el.textContent = `${getMoodEmoji(mood)} ${mood}`;
+    }
+  }
+
+  function getMoodEmoji(mood) {
+    const emojis = { neutral: '😐', friendly: '😊', impatient: '😤', hostile: '😠' };
+    return emojis[mood] || '😐';
+  }
+
+  function updateProgress(progress) {
+    document.getElementById('interventions').textContent = progress.intervention_count || 0;
+    document.getElementById('topics').textContent = progress.topics_discussed || 0;
+
+    const achieved = progress.checkpoints_achieved || 0;
+    const total = progress.checkpoints_total || 8;
+    document.getElementById('checkpointProgress').textContent = `${achieved} / ${total}`;
+  }
+
+  async function refreshStatus() {
+    if (!sessionId) return;
+    try {
+      const res = await fetch(`${API_BASE}/session/${sessionId}/status`);
+      const data = await res.json();
+
+      // Update co-worker states panel
+      const statesDiv = document.getElementById('coworkerStates');
+      statesDiv.innerHTML = '';
+
+      for (const [name, state] of Object.entries(data.co_workers || {})) {
+        const ps = state.personality_state;
+        const cwId = coWorkers.find(c => c.name === name)?.id || '';
+        const config = CW_CONFIG[cwId] || { avatar: '🤖' };
+
+        statesDiv.innerHTML += `
+          <div class="stats-card">
+            <div style="font-size:13px; font-weight:600; margin-bottom:6px;">
+              ${config.avatar} ${name}
+            </div>
+            <div class="stat-row">
+              <span class="label">Trust</span>
+              <span>${(ps.trust * 100).toFixed(0)}%</span>
+            </div>
+            <div class="trust-bar">
+              <div class="fill" style="width:${ps.trust * 100}%; background: var(--accent-green);"></div>
+            </div>
+            <div class="stat-row">
+              <span class="label">Respect</span>
+              <span>${(ps.respect * 100).toFixed(0)}%</span>
+            </div>
+            <div class="trust-bar">
+              <div class="fill" style="width:${ps.respect * 100}%; background: var(--accent-gold);"></div>
+            </div>
+            <div class="stat-row">
+              <span class="label">Annoyance</span>
+              <span>${(ps.annoyance * 100).toFixed(0)}%</span>
+            </div>
+            <div class="trust-bar">
+              <div class="fill" style="width:${ps.annoyance * 100}%; background: var(--accent);"></div>
+            </div>
+          </div>
+        `;
+      }
+    } catch (err) { /* silent */ }
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Auto-resize textarea
+  const textarea = document.getElementById('messageInput');
+  textarea.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+  });
+</script>
+</body>
+</html>
