@@ -1,7 +1,5 @@
 # AI Co-Worker Engine
 
-Edtronaut AI Engineer Intern take-home assignment.
-
 This project is a lightweight NPC-style engine for workplace simulations. It runs a Gucci leadership scenario with multiple AI co-workers, an invisible supervisor agent, session memory, and a FastAPI API/UI layer for demoing the experience end to end.
 
 The goal is not a full production platform. The goal is to show the minimum viable architecture for multi-agent simulation, routing, memory/state, and basic persistence.
